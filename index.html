@@ -59,8 +59,12 @@
     background:linear-gradient(160deg,#a855f7,#6d28d9);border:2px solid #d8b4fe;color:#fff;font-size:24px;cursor:pointer;
     box-shadow:0 0 20px rgba(168,85,247,.9)}
   /* নিচের tools bar */
-  #tools{position:fixed;left:0;right:0;bottom:0;z-index:98;background:rgba(16,6,40,.94);border-top:1px solid #a855f766;
-    padding:8px 12px calc(8px + env(safe-area-inset-bottom));max-height:46vh;overflow:auto}
+  #tools{display:none;position:fixed;left:0;right:0;bottom:0;z-index:98;background:rgba(16,6,40,.94);border-top:1px solid #a855f766;
+    padding:8px 12px calc(8px + env(safe-area-inset-bottom));max-height:52vh;overflow:auto}
+  #toolsBtn{position:fixed;right:14px;bottom:18px;z-index:100;border:1px solid #a855f7;border-radius:999px;
+    background:rgba(30,10,70,.92);color:#fff;padding:10px 16px;font-weight:800;font-size:14px;cursor:pointer;
+    box-shadow:0 0 16px rgba(168,85,247,.7)}
+  #modeRow{position:sticky;top:-8px;z-index:5;background:rgba(16,6,40,.97);padding:8px 0;margin:-8px 0 8px}
   #tools .trow{display:flex;gap:8px;align-items:center}
   #tools button{border:1px solid #a855f7;background:rgba(124,58,237,.25);color:#fff;border-radius:10px;
     padding:8px 12px;font-weight:700;font-size:13px;cursor:pointer}
@@ -114,9 +118,10 @@
 </div>
 
 <button id="bubble" title="Signal panel">⚡</button>
+<button id="toolsBtn">⚙ আরো</button>
 
 <div id="tools">
-  <div class="trow" style="margin-bottom:8px">
+  <div class="trow" id="modeRow">
     <button id="modeFull" class="modebtn">Full History</button>
     <button id="modeFirst" class="modebtn">First Page Test (10)</button>
     <span class="small" id="modeInfo"></span>
@@ -275,12 +280,12 @@ function modeStats(records, mode){
 }
 /* ================= UI ================= */
 var SITE_URL = 'https://hgnice.bet/#/saasLottery/WinGo?gameCode=WinGo_1Min&lottery=WinGo';
-var histData=[], records=[], first10=[], mode='full', fpUndoStack=[];
+var histData=[], records=[], first10=[], mode='first10', fpUndoStack=[];
 try{
   histData = JSON.parse(localStorage.getItem('tg_history')||'[]');
   records = JSON.parse(localStorage.getItem('tg_records')||'[]');
   first10 = JSON.parse(localStorage.getItem('tg_first10')||'[]');
-  mode = localStorage.getItem('tg_mode')||'full';
+  mode = 'first10'; /* খুললেই First Page Test — Full History চাইলে button চাপলেই হবে */
 }catch(e){}
 function save(){
   try{
@@ -343,11 +348,13 @@ $('startBtn').onclick = function(){
     : histData;
   if(mode==='first10' && first10.length<10){
     $('ready').textContent='আগে প্রথম page-এর 10টা বসান (নিচে)';
+    $('tools').style.display='block'; $('toolsBtn').textContent='✕ বন্ধ';
     $('firstBox').style.display='block';
     return;
   }
   if(mode!=='first10' && histData.length<5){
     $('ready').textContent='আগে History দিন (নিচে)';
+    $('tools').style.display='block'; $('toolsBtn').textContent='✕ বন্ধ';
     $('histBox').style.display='block';
     return;
   }
@@ -381,8 +388,14 @@ $('startBtn').onclick = function(){
 };
 $('hideBtn').onclick=function(){ $('panel').style.display='none'; $('bubble').style.display='block'; };
 $('minBtn').onclick=function(){ $('panel').style.display='none'; $('bubble').style.display='block'; };
-$('bubble').onclick=function(){ $('panel').style.display='block'; $('bubble').style.display='none'; };
+$('bubble').onclick=function(){ if($('bubble').dataset.justDragged) return; $('panel').style.display='block'; $('bubble').style.display='none'; };
 
+$('toolsBtn').onclick=function(){
+  var t=$('tools'), open=t.style.display!=='block';
+  t.style.display=open?'block':'none';
+  $('toolsBtn').textContent=open?'✕ বন্ধ':'⚙ আরো';
+  if(open) t.scrollTop=0;
+};
 $('modeFull').onclick=function(){ mode='full'; $('ready').textContent='SIGNAL READY'; renderInfo(); };
 $('modeFirst').onclick=function(){ mode='first10'; $('ready').textContent='SIGNAL READY'; renderInfo();
   $('tools').scrollTop=0; $('firstBox').scrollIntoView({behavior:'smooth',block:'start'}); };
@@ -460,21 +473,36 @@ function measurePing(){
 }
 measurePing(); setInterval(measurePing,5000);
 
-/* panel drag (video-র মতো টেনে সরানো) */
+/* panel drag: panel-এর যেকোনো জায়গা ধরে টানা যাবে (button ছাড়া) */
 (function(){
-  var p=$('panel'), head=$('dragHead'), drag=false, dx=0, dy=0;
-  function start(x,y){ drag=true; var r=p.getBoundingClientRect();
-    p.style.left=r.left+'px'; p.style.top=r.top+'px'; p.style.transform='none';
-    dx=x-r.left; dy=y-r.top; }
-  function move(x,y){ if(!drag) return;
-    p.style.left=Math.max(0,Math.min(innerWidth-p.offsetWidth,x-dx))+'px';
-    p.style.top=Math.max(0,Math.min(innerHeight-60,y-dy))+'px'; }
-  head.addEventListener('touchstart',function(e){ if(e.target.id!=='minBtn') start(e.touches[0].clientX,e.touches[0].clientY); },{passive:true});
-  document.addEventListener('touchmove',function(e){ move(e.touches[0].clientX,e.touches[0].clientY); },{passive:true});
-  document.addEventListener('touchend',function(){drag=false});
-  head.addEventListener('mousedown',function(e){ if(e.target.id!=='minBtn') start(e.clientX,e.clientY); });
-  document.addEventListener('mousemove',function(e){ move(e.clientX,e.clientY); });
-  document.addEventListener('mouseup',function(){drag=false});
+  function makeDraggable(el, isBubble){
+    var drag=false, moved=false, sx=0, sy=0, dx=0, dy=0;
+    el.addEventListener('pointerdown',function(e){
+      if(!isBubble && e.target.closest('button,textarea,input,a')) return;
+      var r=el.getBoundingClientRect();
+      drag=true; moved=false; sx=e.clientX; sy=e.clientY;
+      el.style.left=r.left+'px'; el.style.top=r.top+'px'; el.style.right='auto'; el.style.transform='none';
+      dx=e.clientX-r.left; dy=e.clientY-r.top;
+      try{ el.setPointerCapture(e.pointerId); }catch(err){}
+    });
+    el.addEventListener('pointermove',function(e){
+      if(!drag) return;
+      if(Math.abs(e.clientX-sx)+Math.abs(e.clientY-sy)>6) moved=true;
+      if(!moved) return;
+      el.style.left=Math.max(0,Math.min(innerWidth-el.offsetWidth,e.clientX-dx))+'px';
+      el.style.top=Math.max(0,Math.min(innerHeight-60,e.clientY-dy))+'px';
+      e.preventDefault();
+    });
+    function end(e){
+      if(!drag) return;
+      drag=false;
+      if(isBubble && moved){ el.dataset.justDragged='1'; setTimeout(function(){delete el.dataset.justDragged;},50); }
+    }
+    el.addEventListener('pointerup',end);
+    el.addEventListener('pointercancel',end);
+  }
+  makeDraggable($('panel'), false);
+  makeDraggable($('bubble'), true);
 })();
 
 renderInfo();
