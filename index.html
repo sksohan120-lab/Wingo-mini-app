@@ -123,7 +123,7 @@
   </div>
   <div id="firstBox">
     <p class="small"><b>First Page Test:</b> শুধু প্রথম page-এর শেষ 10টা result দিয়েই prediction হবে।
-    Site-এর history-তে নিচেরটা সবচেয়ে পুরনো, ওপরেরটা সবচেয়ে নতুন — তাই <b>নিচ থেকে ওপরে</b> পরপর সংখ্যাগুলো চাপুন।
+    Site-এর histData-তে নিচেরটা সবচেয়ে পুরনো, ওপরেরটা সবচেয়ে নতুন — তাই <b>নিচ থেকে ওপরে</b> পরপর সংখ্যাগুলো চাপুন।
     Code নিজে site পড়তে পারে না, তাই 10টা একবার চেপে দিতে হবে। এরপর প্রতি period-এ নতুন result এলে শুধু ওই একটা সংখ্যা চাপলেই window এগিয়ে যাবে আর আগের signal-এর মিলেছে/মেলেনি বসে যাবে।</p>
     <div id="fpSlots"></div>
     <div class="small" id="fpInfo"></div>
@@ -142,7 +142,7 @@
     <span class="small" id="histInfo">History: 0টা</span>
   </div>
   <div id="histBox">
-    <p class="small">Web page সরাসরি সাইটের history পড়তে পারে না (browser-এর নিরাপত্তা নিয়ম)।
+    <p class="small">Web page সরাসরি সাইটের histData পড়তে পারে না (browser-এর নিরাপত্তা নিয়ম)।
     তাই Android app-এর “শেষ ৩০০ ফলাফল কপি/শেয়ার” থেকে copy করে এখানে paste করুন,
     অথবা শুধু সংখ্যা লিখুন (যেমন 8,2,9,4)। নতুন result এলে নিচের সংখ্যা চেপে যোগ করুন।</p>
     <textarea id="histText" placeholder="20261212100010556,3&#10;20261212100010557,4&#10;… অথবা 8,2,9,4"></textarea>
@@ -177,10 +177,10 @@ function nextPeriod(now){
 }
 function bsOf(n){ return n>=5 ? 'B' : 'S'; }
 
-/* history: [{period:string|null, number:int}] oldest->newest
+/* History: [{period:string|null, number:int}] oldest->newest
    ফেরত: {pick:'B'|'S', probB, probS, numGuess, why[]} — prob যোগফল 100, 15..85-এর মধ্যে */
-function analyse(history){
-  var nums = history.map(function(h){return h.number});
+function analyse(histData){
+  var nums = histData.map(function(h){return h.number});
   var seq = nums.map(bsOf), L = seq.length, why = [];
   if(L < 5) return null;
   var scoreB = 0, scoreS = 0;
@@ -275,16 +275,16 @@ function modeStats(records, mode){
 }
 /* ================= UI ================= */
 var SITE_URL = 'https://hgnice.bet/#/saasLottery/WinGo?gameCode=WinGo_1Min&lottery=WinGo';
-var history=[], records=[], first10=[], mode='full', fpUndoStack=[];
+var histData=[], records=[], first10=[], mode='full', fpUndoStack=[];
 try{
-  history = JSON.parse(localStorage.getItem('tg_history')||'[]');
+  histData = JSON.parse(localStorage.getItem('tg_history')||'[]');
   records = JSON.parse(localStorage.getItem('tg_records')||'[]');
   first10 = JSON.parse(localStorage.getItem('tg_first10')||'[]');
   mode = localStorage.getItem('tg_mode')||'full';
 }catch(e){}
 function save(){
   try{
-    localStorage.setItem('tg_history', JSON.stringify(history.slice(-1000)));
+    localStorage.setItem('tg_history', JSON.stringify(histData.slice(-1000)));
     localStorage.setItem('tg_records', JSON.stringify(records.slice(-100)));
     localStorage.setItem('tg_first10', JSON.stringify(first10.slice(-10)));
     localStorage.setItem('tg_mode', mode);
@@ -295,7 +295,7 @@ document.getElementById('site').src = SITE_URL;
 
 function settle(){
   var byPeriod={};
-  history.forEach(function(h){ if(h.period) byPeriod[h.period]=h.number; });
+  histData.forEach(function(h){ if(h.period) byPeriod[h.period]=h.number; });
   records.forEach(function(r){
     if(r.result==null && byPeriod[r.period]!=null){
       r.result = byPeriod[r.period];
@@ -321,8 +321,8 @@ function renderMode(){
 }
 function renderInfo(){
   settle(); save(); renderMode();
-  $('histInfo').textContent = 'History: '+history.length+'টা' +
-    (history.length ? ' • শেষ: '+history[history.length-1].number+' '+(bsOf(history[history.length-1].number)==='B'?'Big':'Small') : '');
+  $('histInfo').textContent = 'History: '+histData.length+'টা' +
+    (histData.length ? ' • শেষ: '+histData[histData.length-1].number+' '+(bsOf(histData[histData.length-1].number)==='B'?'Big':'Small') : '');
   var stF=modeStats(records,'full'), stP=modeStats(records,'first10');
   var html = '<b>Signal record</b><br>' +
     'Full History: '+(stF.done?('মিলেছে '+stF.wins+'/'+stF.done+' ('+stF.pct+'%)'):'এখনো settle হয়নি')+'<br>' +
@@ -340,13 +340,13 @@ $('startBtn').onclick = function(){
   if(processing) return;
   var srcHistory = mode==='first10'
     ? first10.map(function(n){return {period:null,number:n}})
-    : history;
+    : histData;
   if(mode==='first10' && first10.length<10){
     $('ready').textContent='আগে প্রথম page-এর 10টা বসান (নিচে)';
     $('firstBox').style.display='block';
     return;
   }
-  if(mode!=='first10' && history.length<5){
+  if(mode!=='first10' && histData.length<5){
     $('ready').textContent='আগে History দিন (নিচে)';
     $('histBox').style.display='block';
     return;
@@ -384,7 +384,8 @@ $('minBtn').onclick=function(){ $('panel').style.display='none'; $('bubble').sty
 $('bubble').onclick=function(){ $('panel').style.display='block'; $('bubble').style.display='none'; };
 
 $('modeFull').onclick=function(){ mode='full'; $('ready').textContent='SIGNAL READY'; renderInfo(); };
-$('modeFirst').onclick=function(){ mode='first10'; $('ready').textContent='SIGNAL READY'; renderInfo(); };
+$('modeFirst').onclick=function(){ mode='first10'; $('ready').textContent='SIGNAL READY'; renderInfo();
+  $('tools').scrollTop=0; $('firstBox').scrollIntoView({behavior:'smooth',block:'start'}); };
 var fpNums=$('fpNums');
 for(var fi=0;fi<=9;fi++){ (function(n){
   var b=document.createElement('button'); b.textContent=n;
@@ -420,14 +421,14 @@ $('recToggle').onclick=function(){ var b=$('record'); b.style.display=b.style.di
 $('histAdd').onclick=function(){
   var add=parseHistory($('histText').value);
   if(!add.length){ alert('কিছু পাওয়া যায়নি — app export বা সংখ্যা paste করুন'); return; }
-  var seen={}; history.forEach(function(h){ if(h.period) seen[h.period]=1; });
-  add.forEach(function(h){ if(!h.period || !seen[h.period]) history.push(h); });
-  history.sort(function(a,b){ return (a.period||'')<(b.period||'')?-1:1; });
-  history=history.slice(-1000);
+  var seen={}; histData.forEach(function(h){ if(h.period) seen[h.period]=1; });
+  add.forEach(function(h){ if(!h.period || !seen[h.period]) histData.push(h); });
+  histData.sort(function(a,b){ return (a.period||'')<(b.period||'')?-1:1; });
+  histData=histData.slice(-1000);
   $('histText').value=''; $('ready').textContent='SIGNAL READY';
   renderInfo();
 };
-$('histClear').onclick=function(){ history=[]; renderInfo(); };
+$('histClear').onclick=function(){ histData=[]; renderInfo(); };
 var nums=$('nums');
 for(var i=0;i<=9;i++){ (function(n){
   var b=document.createElement('button'); b.textContent=n;
@@ -436,9 +437,9 @@ for(var i=0;i<=9;i++){ (function(n){
     var cp=currentPeriod(), prevSeq=cp.seq-1, d=new Date();
     if(prevSeq<0){ prevSeq+=1440; d=new Date(Date.now()-86400000); }
     var p=periodString(d,prevSeq);
-    history=history.filter(function(h){return h.period!==p});
-    history.push({period:p,number:n});
-    history.sort(function(a,b2){return (a.period||'')<(b2.period||'')?-1:1});
+    histData=histData.filter(function(h){return h.period!==p});
+    histData.push({period:p,number:n});
+    histData.sort(function(a,b2){return (a.period||'')<(b2.period||'')?-1:1});
     renderInfo();
   };
   nums.appendChild(b);
