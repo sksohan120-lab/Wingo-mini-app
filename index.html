@@ -210,10 +210,18 @@ function analyse(histData){
       if(b!==s) vote(b>s?'B':'S', w, 'শেষ '+k+'টার এই ধারার পর আগে '+name(b>s?'B':'S')+' এসেছে '+Math.max(b,s)+'/'+tot+' বার');
     }
   });
-  /* streak */
+  /* streak: ধারা ভাঙবে নাকি চলবে — দুটোই history দিয়ে যাচাই */
   var streak=1; for(var i=L-2;i>=0;i--){ if(seq[i]===last) streak++; else break; }
-  if(streak>=4) vote(other, 1.5, 'টানা '+streak+' বার '+name(last)+' — ভাঙার দিকে ঝোঁক');
-  else if(streak===3) vote(other, 0.9, 'টানা ৩ বার '+name(last));
+  if(streak>=3){
+    var cont=0, brk=0, run=1;
+    for(var q=1;q<L;q++){ if(seq[q]===seq[q-1]){ run++; } else { if(run>=streak) brk++; run=1; } if(run>streak) cont++; }
+    var tot2=cont+brk;
+    if(tot2>=4){
+      var rate=(cont+2)/(tot2+4);
+      var wgt=Math.min(1.5, Math.abs(rate-0.5)*3);
+      if(wgt>0.05) vote(rate>=0.5?last:other, wgt, 'টানা '+streak+' বার '+name(last)+' — আগে এমন ধারা চলেছে '+cont+' বার, ভেঙেছে '+brk+' বার');
+    } else vote(other, streak>=4?0.7:0.45, 'টানা '+streak+' বার '+name(last)+' — ধারা ভাঙা/চলা দুটোই সম্ভব');
+  }
   else if(streak===2) vote(last, 0.45, 'টানা ২ বার '+name(last));
   /* zigzag */
   var win = seq.slice(-8), alt=0;
@@ -388,6 +396,18 @@ $('startBtn').onclick = function(){
   $('procRows').innerHTML = rows + rows;
   setTimeout(function(){
     var r = analyse(srcHistory), np = nextPeriod();
+    /* loss-streak guard: টানা ২টা signal মিস হলে ধারার উল্টো দিকে আর নয় — চলমান ধারার দিকেই */
+    var settled = records.filter(function(x){return (x.mode||'full')===mode && x.result!=null});
+    var lossRun = 0;
+    for(var li=settled.length-1; li>=0; li--){ if(settled[li].win) break; lossRun++; }
+    if(lossRun>=2 && srcHistory.length){
+      var lastSide = bsOf(srcHistory[srcHistory.length-1].number);
+      if(r.pick!==lastSide){
+        r.pick = lastSide;
+        r.probB = lastSide==='B' ? 55 : 45; r.probS = 100-r.probB;
+        r.why.unshift('টানা '+lossRun+'টা signal মেলেনি — ধারার উল্টো দিকে না গিয়ে চলমান '+(lastSide==='B'?'Big':'Small')+' ধারার দিকেই');
+      }
+    }
     $('procLabel').style.display='none'; $('proc').style.display='none';
     $('signal').style.display='block';
     $('sigPeriod').textContent = 'Period …'+np.period.slice(-4)+' • পরের period-এর signal' +
