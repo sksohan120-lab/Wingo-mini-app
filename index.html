@@ -1,0 +1,483 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>HGNICE VIP Signal — Experiment</title>
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<style>
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{margin:0;height:100%;overflow:hidden;background:#0b0618;font-family:system-ui,'Segoe UI',Roboto,sans-serif;color:#fff}
+  /* পেছনে গেম সাইট (video-র মতো full-screen) */
+  #site{position:fixed;inset:0;width:100%;height:100%;border:0;background:#111}
+  /* ---------- purple neon glass floating panel (video-র মতো) ---------- */
+  #panel{position:fixed;left:50%;top:64px;transform:translateX(-50%);width:min(94vw,370px);
+    background:linear-gradient(160deg,rgba(88,28,180,.88),rgba(30,10,70,.92) 55%,rgba(16,6,40,.95));
+    border:2px solid #a855f7;border-radius:22px;padding:14px 16px 16px;z-index:99;
+    box-shadow:0 0 22px rgba(168,85,247,.75),0 0 60px rgba(124,58,237,.45),inset 0 1px 0 rgba(255,255,255,.35);
+    backdrop-filter:blur(8px);touch-action:none;user-select:none}
+  #panel .head{display:flex;align-items:center;justify-content:space-between;cursor:move}
+  #panel h1{margin:0;font-size:19px;letter-spacing:2px;font-weight:800;
+    text-shadow:0 0 10px #c084fc,0 0 22px #9333ea}
+  .active{font-size:11px;font-weight:700;color:#4ade80;border:1px solid #4ade8066;border-radius:20px;padding:3px 9px;background:rgba(34,197,94,.14)}
+  .active i{display:inline-block;width:7px;height:7px;border-radius:50%;background:#4ade80;margin-right:5px;box-shadow:0 0 8px #4ade80;animation:blink 1.2s infinite}
+  @keyframes blink{50%{opacity:.25}}
+  #minBtn{width:30px;height:30px;border-radius:50%;border:1px solid #c084fc;background:rgba(255,255,255,.12);
+    color:#fff;font-size:16px;font-weight:800;cursor:pointer;line-height:1}
+  .pingrow{display:flex;justify-content:space-between;align-items:center;margin-top:9px;font-size:12px;letter-spacing:1px;color:#d8b4fe}
+  .pingrow b{color:#fde68a;font-size:14px;text-shadow:0 0 8px rgba(253,224,71,.8)}
+  .periodrow{display:flex;justify-content:space-between;margin-top:7px;font-size:13px;color:#e9d5ff}
+  .periodrow b{color:#fff}
+  #ready{margin-top:12px;text-align:center;font-size:15px;font-weight:800;letter-spacing:3px;color:#f0abfc;
+    text-shadow:0 0 12px #d946ef}
+  /* processing scroll animation */
+  #proc{display:none;margin-top:10px;height:118px;overflow:hidden;border:1px solid #a855f766;border-radius:14px;
+    background:rgba(0,0,0,.35);position:relative}
+  #proc .rows{position:absolute;left:0;right:0;top:0;animation:scrollUp 1.25s linear forwards}
+  #proc .r{display:flex;justify-content:space-between;padding:5px 14px;font-size:13px;color:#e9d5ff;border-bottom:1px dashed #a855f733}
+  #proc .r .b{color:#fb923c;font-weight:800} #proc .r .s{color:#60a5fa;font-weight:800}
+  @keyframes scrollUp{from{transform:translateY(0)}to{transform:translateY(-55%)}}
+  #procLabel{display:none;text-align:center;margin-top:8px;font-size:13px;font-weight:800;letter-spacing:4px;color:#fde68a;animation:blink .5s infinite}
+  /* বড় signal display */
+  #signal{display:none;margin-top:12px;text-align:center}
+  #sigPeriod{font-size:13px;color:#d8b4fe;letter-spacing:1px}
+  #sigMain{font-size:52px;font-weight:900;letter-spacing:3px;line-height:1.1}
+  #sigMain.big{color:#fb923c;text-shadow:0 0 18px #f97316,0 0 44px rgba(249,115,22,.6)}
+  #sigMain.small{color:#60a5fa;text-shadow:0 0 18px #3b82f6,0 0 44px rgba(59,130,246,.6)}
+  #sigNum{font-size:15px;color:#fde68a;font-weight:700}
+  #sigPct{display:flex;gap:10px;margin-top:10px}
+  #sigPct div{flex:1;border-radius:14px;padding:9px 4px;font-weight:800;font-size:17px}
+  #pctB{background:rgba(249,115,22,.18);border:1px solid #fb923c;color:#fdba74}
+  #pctS{background:rgba(59,130,246,.18);border:1px solid #60a5fa;color:#93c5fd}
+  #why{margin-top:9px;font-size:12px;line-height:1.65;color:#e9d5ff;text-align:left}
+  .btnrow{display:flex;gap:10px;margin-top:14px}
+  .bigbtn{flex:1;padding:14px 0;border:0;border-radius:14px;font-weight:900;font-size:17px;letter-spacing:2px;cursor:pointer}
+  #startBtn{background:linear-gradient(180deg,#a855f7,#7c3aed);color:#fff;box-shadow:0 0 18px rgba(168,85,247,.8),inset 0 1px 0 rgba(255,255,255,.5)}
+  #startBtn:active{transform:scale(.97)}
+  #hideBtn{background:rgba(0,0,0,.55);color:#fff;border:1px solid #6b7280}
+  #bubble{display:none;position:fixed;right:14px;top:120px;width:58px;height:58px;border-radius:50%;z-index:99;
+    background:linear-gradient(160deg,#a855f7,#6d28d9);border:2px solid #d8b4fe;color:#fff;font-size:24px;cursor:pointer;
+    box-shadow:0 0 20px rgba(168,85,247,.9)}
+  /* নিচের tools bar */
+  #tools{position:fixed;left:0;right:0;bottom:0;z-index:98;background:rgba(16,6,40,.94);border-top:1px solid #a855f766;
+    padding:8px 12px calc(8px + env(safe-area-inset-bottom));max-height:46vh;overflow:auto}
+  #tools .trow{display:flex;gap:8px;align-items:center}
+  #tools button{border:1px solid #a855f7;background:rgba(124,58,237,.25);color:#fff;border-radius:10px;
+    padding:8px 12px;font-weight:700;font-size:13px;cursor:pointer}
+  #histBox{display:none;margin-top:8px}
+  #histBox textarea{width:100%;min-height:74px;border-radius:10px;border:1px solid #7b5cff;background:#0b0618;color:#fff;padding:9px;font-size:13px}
+  .numgrid{display:grid;grid-template-columns:repeat(5,1fr);gap:6px;margin-top:8px}
+  .numgrid button{padding:11px 0;font-size:16px}
+  .small{font-size:12px;color:#c4b5fd;line-height:1.65}
+  #record{margin-top:8px;font-size:13px;line-height:1.8}
+  .modebtn.on{background:linear-gradient(180deg,#a855f7,#7c3aed)!important;box-shadow:0 0 12px rgba(168,85,247,.8)}
+  #firstBox{display:none;margin-top:8px}
+  #fpSlots{display:flex;gap:5px;margin:8px 0}
+  #fpSlots div{flex:1;text-align:center;padding:10px 0;border-radius:10px;border:1px solid #a855f766;
+    background:rgba(0,0,0,.35);font-weight:900;font-size:16px;color:#6b7280}
+  #fpSlots div.big{color:#fb923c;border-color:#fb923c}
+  #fpSlots div.small{color:#60a5fa;border-color:#60a5fa}
+  #firstBox textarea{width:100%;min-height:44px;border-radius:10px;border:1px solid #7b5cff;background:#0b0618;color:#fff;padding:9px;font-size:13px}
+  #record .ok{color:#4ade80;font-weight:800} #record .no{color:#f87171;font-weight:800} #record .wait{color:#fde68a}
+</style>
+</head>
+<body>
+
+<iframe id="site" title="HGNICE"></iframe>
+
+<div id="panel">
+  <div class="head" id="dragHead">
+    <h1>⚡ LIVE SIGNAL</h1>
+    <span class="active"><i></i>ACTIVE</span>
+    <button id="minBtn" title="Minimize">▾</button>
+  </div>
+  <div class="pingrow"><span>NETWORK SPEED PING</span><b id="ping">— ms</b></div>
+  <div class="periodrow"><span>Period <b id="curPeriod">—</b></span><span>Remaining: <b id="timer">00:00</b></span></div>
+
+  <div id="ready">SIGNAL READY</div>
+  <div id="procLabel">PROCESSING…</div>
+  <div id="proc"><div class="rows" id="procRows"></div></div>
+
+  <div id="signal">
+    <div id="sigPeriod"></div>
+    <div id="sigMain"></div>
+    <div id="sigNum"></div>
+    <div id="sigPct"><div id="pctB"></div><div id="pctS"></div></div>
+    <div id="why"></div>
+  </div>
+
+  <div class="btnrow">
+    <button class="bigbtn" id="startBtn">● START</button>
+    <button class="bigbtn" id="hideBtn">HIDE</button>
+  </div>
+  <div class="small" style="margin-top:9px;text-align:center">Experiment panel — % হলো হিসাবের অনুমান, জেতার গ্যারান্টি নয়।</div>
+</div>
+
+<button id="bubble" title="Signal panel">⚡</button>
+
+<div id="tools">
+  <div class="trow" style="margin-bottom:8px">
+    <button id="modeFull" class="modebtn">Full History</button>
+    <button id="modeFirst" class="modebtn">First Page Test (10)</button>
+    <span class="small" id="modeInfo"></span>
+  </div>
+  <div id="firstBox">
+    <p class="small"><b>First Page Test:</b> শুধু প্রথম page-এর শেষ 10টা result দিয়েই prediction হবে।
+    Site-এর history-তে নিচেরটা সবচেয়ে পুরনো, ওপরেরটা সবচেয়ে নতুন — তাই <b>নিচ থেকে ওপরে</b> পরপর সংখ্যাগুলো চাপুন।
+    Code নিজে site পড়তে পারে না, তাই 10টা একবার চেপে দিতে হবে। এরপর প্রতি period-এ নতুন result এলে শুধু ওই একটা সংখ্যা চাপলেই window এগিয়ে যাবে আর আগের signal-এর মিলেছে/মেলেনি বসে যাবে।</p>
+    <div id="fpSlots"></div>
+    <div class="small" id="fpInfo"></div>
+    <div class="numgrid" id="fpNums"></div>
+    <div class="trow" style="margin-top:8px">
+      <button id="fpUndo">↩ শেষটা মুছুন</button>
+      <button id="fpClear">সব মুছুন</button>
+    </div>
+    <p class="small" style="margin-top:8px">অথবা paste করুন (পুরনো→নতুন, যেমন 8,2,9,4,6,1,3,7,5,0):</p>
+    <textarea id="fpText" placeholder="8,2,9,4,6,1,3,7,5,0"></textarea>
+    <div class="trow" style="margin-top:8px"><button id="fpPaste">Paste থেকে বসান</button></div>
+  </div>
+  <div class="trow">
+    <button id="histToggle">📜 History দিন</button>
+    <button id="recToggle">🧾 Signal record</button>
+    <span class="small" id="histInfo">History: 0টা</span>
+  </div>
+  <div id="histBox">
+    <p class="small">Web page সরাসরি সাইটের history পড়তে পারে না (browser-এর নিরাপত্তা নিয়ম)।
+    তাই Android app-এর “শেষ ৩০০ ফলাফল কপি/শেয়ার” থেকে copy করে এখানে paste করুন,
+    অথবা শুধু সংখ্যা লিখুন (যেমন 8,2,9,4)। নতুন result এলে নিচের সংখ্যা চেপে যোগ করুন।</p>
+    <textarea id="histText" placeholder="20261212100010556,3&#10;20261212100010557,4&#10;… অথবা 8,2,9,4"></textarea>
+    <div class="trow" style="margin-top:8px">
+      <button id="histAdd">যোগ করুন</button>
+      <button id="histClear">History মুছুন</button>
+    </div>
+    <div class="numgrid" id="nums"></div>
+  </div>
+  <div id="record" style="display:none"></div>
+</div>
+
+<script>
+'use strict';
+/* ================= pure logic (test করা যায়) ================= */
+function pad(n,w){return String(n).padStart(w,'0')}
+/* Period: YYYYMMDD + 10001 + seq(UTC মিনিট, 0000-1439) — app-এর PeriodClock-এর মতো */
+function periodString(dateUtc, seq){
+  return ''+dateUtc.getUTCFullYear()+pad(dateUtc.getUTCMonth()+1,2)+pad(dateUtc.getUTCDate(),2)+'10001'+pad(seq,4);
+}
+function currentPeriod(now){
+  now = now || new Date();
+  var seq = now.getUTCHours()*60 + now.getUTCMinutes();
+  return {seq:seq, period:periodString(now,seq), remaining:60-now.getUTCSeconds()};
+}
+function nextPeriod(now){
+  now = now || new Date();
+  var seq = now.getUTCHours()*60 + now.getUTCMinutes() + 1;
+  var d = new Date(now.getTime());
+  if(seq>=1440){ seq-=1440; d = new Date(now.getTime()+86400000); }
+  return {seq:seq, period:periodString(d,seq)};
+}
+function bsOf(n){ return n>=5 ? 'B' : 'S'; }
+
+/* history: [{period:string|null, number:int}] oldest->newest
+   ফেরত: {pick:'B'|'S', probB, probS, numGuess, why[]} — prob যোগফল 100, 15..85-এর মধ্যে */
+function analyse(history){
+  var nums = history.map(function(h){return h.number});
+  var seq = nums.map(bsOf), L = seq.length, why = [];
+  if(L < 5) return null;
+  var scoreB = 0, scoreS = 0;
+  function vote(side, w, text){ if(side==='B') scoreB+=w; else scoreS+=w; if(text) why.push(text); }
+  var last = seq[L-1], other = last==='B'?'S':'B';
+  var name = function(x){return x==='B'?'Big':'Small'};
+
+  /* transition: শেষ 1/2/3-এর পর আগে কী এসেছে */
+  [1,2,3].forEach(function(k){
+    if(L <= k+2) return;
+    var pat = seq.slice(L-k).join(''), b=0, s=0;
+    for(var i=0;i+k<L;i++){ if(seq.slice(i,i+k).join('')===pat){ if(seq[i+k]==='B')b++; else s++; } }
+    var tot=b+s; if(tot>=3){
+      var w = Math.min(2.2, 0.55*k) * Math.abs(b-s)/tot * Math.min(1, tot/8);
+      if(b!==s) vote(b>s?'B':'S', w, 'শেষ '+k+'টার এই ধারার পর আগে '+name(b>s?'B':'S')+' এসেছে '+Math.max(b,s)+'/'+tot+' বার');
+    }
+  });
+  /* streak */
+  var streak=1; for(var i=L-2;i>=0;i--){ if(seq[i]===last) streak++; else break; }
+  if(streak>=4) vote(other, 1.5, 'টানা '+streak+' বার '+name(last)+' — ভাঙার দিকে ঝোঁক');
+  else if(streak===3) vote(other, 0.9, 'টানা ৩ বার '+name(last));
+  else if(streak===2) vote(last, 0.45, 'টানা ২ বার '+name(last));
+  /* zigzag */
+  var win = seq.slice(-8), alt=0;
+  for(var j=1;j<win.length;j++) if(win[j]!==win[j-1]) alt++;
+  if(win.length>=5 && alt/(win.length-1) >= 0.7) vote(other, 1.1, 'Zigzag চলছে (শেষ '+win.length+'টায় '+alt+' বার উল্টো)');
+  /* frequency শেষ 10/30 — হালকা ওজন, একাই সিদ্ধান্ত নয় */
+  [10,30].forEach(function(n){
+    var w2 = seq.slice(-n); if(w2.length<n) return;
+    var b = w2.filter(function(x){return x==='B'}).length, s = n-b;
+    if(Math.abs(b-s) >= n*0.4) vote(b>s?'S':'B', 0.5, 'শেষ '+n+'টায় '+name(b>s?'B':'S')+' বেশি ('+Math.max(b,s)+' বার) — ভারসাম্যের দিকে হালকা ঝোঁক');
+  });
+  /* gap: কোন দিক অনেকক্ষণ আসেনি */
+  ['B','S'].forEach(function(side){
+    var gap=0; for(var i2=L-1;i2>=0;i2--){ if(seq[i2]===side) break; gap++; }
+    if(gap>=6) vote(side, Math.min(1.2, 0.16*gap), name(side)+' আসেনি '+gap+' period ধরে');
+  });
+
+  var diff = scoreB - scoreS;
+  var probB = Math.round(50 + 34*Math.tanh(diff/3.2));   /* জোর করে বাড়ানো নয়, সর্বোচ্চ 84 */
+  probB = Math.max(15, Math.min(85, probB));
+  var pick = probB>=50 ? 'B' : 'S';
+  /* সংখ্যার অনুমান: pick-এর দিকের সবচেয়ে ঘন digit (শেষ 50) */
+  var cnt={}, lo = pick==='B'?5:0;
+  nums.slice(-50).forEach(function(n){ if(bsOf(n)===pick) cnt[n]=(cnt[n]||0)+1; });
+  var numGuess = lo, best=-1;
+  for(var d=lo; d<lo+5; d++){ if((cnt[d]||0)>best){ best=cnt[d]||0; numGuess=d; } }
+  return {pick:pick, probB:probB, probS:100-probB, numGuess:numGuess, why:why.slice(0,4)};
+}
+
+/* paste parse: app export (period,number লাইন) অথবা শুধু সংখ্যার তালিকা */
+function parseHistory(text){
+  var out=[], seen={};
+  text.split(/\n/).forEach(function(line){
+    line=line.trim(); if(!line || line[0]==='#' || /^period/i.test(line)) return;
+    var m = line.match(/^(\d{13,17})\s*[, ]\s*([0-9])\b/);
+    if(m){ if(!seen[m[1]]){ seen[m[1]]=1; out.push({period:m[1], number:+m[2]}); } return; }
+    var digits = line.match(/[0-9]/g);
+    if(digits && !/^\d{5,}$/.test(line.replace(/[\s,]/g,'')))
+      digits.forEach(function(d){ out.push({period:null, number:+d}); });
+  });
+  out.sort(function(a,b){ return (a.period||'') < (b.period||'') ? -1 : 1; });
+  return out;
+}
+/* ---- First Page Test pure logic ---- */
+/* window: শেষ সর্বোচ্চ 10টা সংখ্যা, oldest->newest. নতুন সংখ্যা যোগ হলে window এগোয় */
+function fpAdd(win, n){
+  var w = win.slice(-9); w.push(n); return w;
+}
+function fpParse10(text){
+  if(/\d{13,17}\s*[, ]\s*[0-9]/.test(text))
+    return parseHistory(text).map(function(r){return r.number}).slice(-10);
+  var t=text.trim();
+  if(/^\d{10}$/.test(t)) return t.split('').map(Number);
+  var toks=t.match(/\b[0-9]\b/g)||[];
+  return toks.map(Number).slice(-10);
+}
+/* pending first10 record settle: period শেষ হয়ে গেছে এমন সবচেয়ে পুরনোটা */
+function fpSettle(records, prevPeriod, n){
+  for(var i=0;i<records.length;i++){
+    var r=records[i];
+    if(r.mode==='first10' && r.result==null && r.period<=prevPeriod){
+      r.result=n; r.win = bsOf(n)===r.pick; return r;
+    }
+  }
+  return null;
+}
+function modeStats(records, mode){
+  var done=records.filter(function(r){return (r.mode||'full')===mode && r.result!=null});
+  var wins=done.filter(function(r){return r.win}).length;
+  return {done:done.length, wins:wins, pct:done.length?Math.round(wins/done.length*100):null};
+}
+/* ================= UI ================= */
+var SITE_URL = 'https://hgnice.bet/#/saasLottery/WinGo?gameCode=WinGo_1Min&lottery=WinGo';
+var history=[], records=[], first10=[], mode='full', fpUndoStack=[];
+try{
+  history = JSON.parse(localStorage.getItem('tg_history')||'[]');
+  records = JSON.parse(localStorage.getItem('tg_records')||'[]');
+  first10 = JSON.parse(localStorage.getItem('tg_first10')||'[]');
+  mode = localStorage.getItem('tg_mode')||'full';
+}catch(e){}
+function save(){
+  try{
+    localStorage.setItem('tg_history', JSON.stringify(history.slice(-1000)));
+    localStorage.setItem('tg_records', JSON.stringify(records.slice(-100)));
+    localStorage.setItem('tg_first10', JSON.stringify(first10.slice(-10)));
+    localStorage.setItem('tg_mode', mode);
+  }catch(e){}
+}
+function $(id){return document.getElementById(id)}
+document.getElementById('site').src = SITE_URL;
+
+function settle(){
+  var byPeriod={};
+  history.forEach(function(h){ if(h.period) byPeriod[h.period]=h.number; });
+  records.forEach(function(r){
+    if(r.result==null && byPeriod[r.period]!=null){
+      r.result = byPeriod[r.period];
+      r.win = bsOf(r.result)===r.pick;
+    }
+  });
+}
+function renderMode(){
+  $('modeFull').className='modebtn'+(mode==='full'?' on':'');
+  $('modeFirst').className='modebtn'+(mode==='first10'?' on':'');
+  $('firstBox').style.display = mode==='first10' ? 'block' : 'none';
+  $('modeInfo').textContent = mode==='first10' ? 'শুধু প্রথম page-এর 10টা দিয়ে test' : 'পুরো history দিয়ে';
+  var slots='';
+  for(var i=0;i<10;i++){
+    if(i<first10.length){ var b=bsOf(first10[i])==='B';
+      slots+='<div class="'+(b?'big':'small')+'">'+first10[i]+'</div>'; }
+    else slots+='<div>·</div>';
+  }
+  $('fpSlots').innerHTML=slots;
+  $('fpInfo').textContent = first10.length<10
+    ? 'বসানো হয়েছে '+first10.length+'/10 — আর '+(10-first10.length)+'টা চাপুন (নিচ থেকে ওপরে)'
+    : '10টা তৈরি ✓ — এখন START চাপুন। নতুন result এলে শুধু ওই সংখ্যাটা চাপুন, window এগিয়ে যাবে।';
+}
+function renderInfo(){
+  settle(); save(); renderMode();
+  $('histInfo').textContent = 'History: '+history.length+'টা' +
+    (history.length ? ' • শেষ: '+history[history.length-1].number+' '+(bsOf(history[history.length-1].number)==='B'?'Big':'Small') : '');
+  var stF=modeStats(records,'full'), stP=modeStats(records,'first10');
+  var html = '<b>Signal record</b><br>' +
+    'Full History: '+(stF.done?('মিলেছে '+stF.wins+'/'+stF.done+' ('+stF.pct+'%)'):'এখনো settle হয়নি')+'<br>' +
+    'First Page (10): '+(stP.done?('মিলেছে '+stP.wins+'/'+stP.done+' ('+stP.pct+'%)'):'এখনো settle হয়নি')+'<br>';
+  html += records.slice(-15).reverse().map(function(r){
+    var tail = r.result==null ? '<span class="wait">… চলমান</span>'
+      : (r.win ? '<span class="ok">✓ মিলেছে</span>' : '<span class="no">✗ মেলেনি</span>')+' (এসেছে '+r.result+' '+(bsOf(r.result)==='B'?'Big':'Small')+')';
+    return '…'+r.period.slice(-4)+' ['+((r.mode||'full')==='first10'?'First Page':'Full')+'] '+(r.pick==='B'?'BIG':'SMALL')+' '+r.prob+'% — '+tail;
+  }).join('<br>') || 'এখনো কোনো signal নেওয়া হয়নি।';
+  $('record').innerHTML = html;
+}
+
+var processing=false;
+$('startBtn').onclick = function(){
+  if(processing) return;
+  var srcHistory = mode==='first10'
+    ? first10.map(function(n){return {period:null,number:n}})
+    : history;
+  if(mode==='first10' && first10.length<10){
+    $('ready').textContent='আগে প্রথম page-এর 10টা বসান (নিচে)';
+    $('firstBox').style.display='block';
+    return;
+  }
+  if(mode!=='first10' && history.length<5){
+    $('ready').textContent='আগে History দিন (নিচে)';
+    $('histBox').style.display='block';
+    return;
+  }
+  processing=true;
+  $('ready').style.display='none'; $('signal').style.display='none';
+  $('procLabel').style.display='block'; $('proc').style.display='block';
+  var rows = srcHistory.slice(-16).map(function(h){
+    var b = bsOf(h.number)==='B';
+    return '<div class="r"><span>'+(h.period?('…'+h.period.slice(-4)):'—')+'</span><span>'+h.number+'</span><span class="'+(b?'b':'s')+'">'+(b?'BIG':'SMALL')+'</span></div>';
+  }).join('');
+  $('procRows').innerHTML = rows + rows;
+  setTimeout(function(){
+    var r = analyse(srcHistory), np = nextPeriod();
+    $('procLabel').style.display='none'; $('proc').style.display='none';
+    $('signal').style.display='block';
+    $('sigPeriod').textContent = 'Period …'+np.period.slice(-4)+' • পরের period-এর signal' +
+      (mode==='first10' ? ' • First Page Test (শুধু 10টা)' : '');
+    var main=$('sigMain');
+    main.textContent = r.pick==='B' ? 'BIG' : 'SMALL';
+    main.className = r.pick==='B' ? 'big' : 'small';
+    $('sigNum').textContent = 'সংখ্যার অনুমান: '+r.numGuess+' (শুধু অনুমান, মিলের গ্যারান্টি নেই)';
+    $('pctB').textContent = 'BIG '+r.probB+'%';
+    $('pctS').textContent = 'SMALL '+r.probS+'%';
+    $('why').innerHTML = (mode==='first10' ? '• এটা শুধু প্রথম page-এর 10টা result দিয়ে test<br>' : '') +
+      r.why.map(function(w){return '• '+w}).join('<br>');
+    records = records.filter(function(x){return !(x.period===np.period && (x.mode||'full')===mode)});
+    records.push({period:np.period, pick:r.pick, prob:r.pick==='B'?r.probB:r.probS, result:null, win:null, at:Date.now(), mode:mode});
+    renderInfo();
+    processing=false;
+  }, 1300);
+};
+$('hideBtn').onclick=function(){ $('panel').style.display='none'; $('bubble').style.display='block'; };
+$('minBtn').onclick=function(){ $('panel').style.display='none'; $('bubble').style.display='block'; };
+$('bubble').onclick=function(){ $('panel').style.display='block'; $('bubble').style.display='none'; };
+
+$('modeFull').onclick=function(){ mode='full'; $('ready').textContent='SIGNAL READY'; renderInfo(); };
+$('modeFirst').onclick=function(){ mode='first10'; $('ready').textContent='SIGNAL READY'; renderInfo(); };
+var fpNums=$('fpNums');
+for(var fi=0;fi<=9;fi++){ (function(n){
+  var b=document.createElement('button'); b.textContent=n;
+  b.onclick=function(){
+    fpUndoStack.push(first10.slice());
+    var wasFull = first10.length>=10;
+    first10 = fpAdd(first10, n);
+    if(wasFull){
+      /* নতুন result এসেছে: সদ্য শেষ হওয়া period-এর pending First Page signal settle */
+      var cp=currentPeriod(), prevSeq=cp.seq-1, d=new Date();
+      if(prevSeq<0){ prevSeq+=1440; d=new Date(Date.now()-86400000); }
+      fpSettle(records, periodString(d,prevSeq), n);
+    }
+    renderInfo();
+  };
+  fpNums.appendChild(b);
+})(fi); }
+$('fpUndo').onclick=function(){
+  if(fpUndoStack.length) first10=fpUndoStack.pop();
+  else first10=first10.slice(0,-1);
+  renderInfo();
+};
+$('fpClear').onclick=function(){ fpUndoStack.push(first10.slice()); first10=[]; renderInfo(); };
+$('fpPaste').onclick=function(){
+  var nums10=fpParse10($('fpText').value);
+  if(!nums10.length){ alert('সংখ্যা পাওয়া যায়নি — যেমন 8,2,9,4,6,1,3,7,5,0 লিখুন'); return; }
+  fpUndoStack.push(first10.slice());
+  first10=nums10; $('fpText').value='';
+  renderInfo();
+};
+$('histToggle').onclick=function(){ var b=$('histBox'); b.style.display=b.style.display==='block'?'none':'block'; };
+$('recToggle').onclick=function(){ var b=$('record'); b.style.display=b.style.display==='block'?'none':'block'; renderInfo(); };
+$('histAdd').onclick=function(){
+  var add=parseHistory($('histText').value);
+  if(!add.length){ alert('কিছু পাওয়া যায়নি — app export বা সংখ্যা paste করুন'); return; }
+  var seen={}; history.forEach(function(h){ if(h.period) seen[h.period]=1; });
+  add.forEach(function(h){ if(!h.period || !seen[h.period]) history.push(h); });
+  history.sort(function(a,b){ return (a.period||'')<(b.period||'')?-1:1; });
+  history=history.slice(-1000);
+  $('histText').value=''; $('ready').textContent='SIGNAL READY';
+  renderInfo();
+};
+$('histClear').onclick=function(){ history=[]; renderInfo(); };
+var nums=$('nums');
+for(var i=0;i<=9;i++){ (function(n){
+  var b=document.createElement('button'); b.textContent=n;
+  b.onclick=function(){
+    /* নতুন result = সদ্য শেষ হওয়া period */
+    var cp=currentPeriod(), prevSeq=cp.seq-1, d=new Date();
+    if(prevSeq<0){ prevSeq+=1440; d=new Date(Date.now()-86400000); }
+    var p=periodString(d,prevSeq);
+    history=history.filter(function(h){return h.period!==p});
+    history.push({period:p,number:n});
+    history.sort(function(a,b2){return (a.period||'')<(b2.period||'')?-1:1});
+    renderInfo();
+  };
+  nums.appendChild(b);
+})(i); }
+
+/* clock sync */
+setInterval(function(){
+  var cp=currentPeriod();
+  $('curPeriod').textContent='…'+cp.period.slice(-4);
+  $('timer').textContent='00:'+pad(cp.remaining%60,2);
+},250);
+/* আসল ping মাপা (সাজানো সংখ্যা নয়) */
+function measurePing(){
+  var t0=performance.now();
+  fetch(location.href,{method:'HEAD',cache:'no-store'}).then(function(){
+    $('ping').textContent=Math.max(1,Math.round(performance.now()-t0))+' ms';
+  }).catch(function(){ $('ping').textContent='— ms'; });
+}
+measurePing(); setInterval(measurePing,5000);
+
+/* panel drag (video-র মতো টেনে সরানো) */
+(function(){
+  var p=$('panel'), head=$('dragHead'), drag=false, dx=0, dy=0;
+  function start(x,y){ drag=true; var r=p.getBoundingClientRect();
+    p.style.left=r.left+'px'; p.style.top=r.top+'px'; p.style.transform='none';
+    dx=x-r.left; dy=y-r.top; }
+  function move(x,y){ if(!drag) return;
+    p.style.left=Math.max(0,Math.min(innerWidth-p.offsetWidth,x-dx))+'px';
+    p.style.top=Math.max(0,Math.min(innerHeight-60,y-dy))+'px'; }
+  head.addEventListener('touchstart',function(e){ if(e.target.id!=='minBtn') start(e.touches[0].clientX,e.touches[0].clientY); },{passive:true});
+  document.addEventListener('touchmove',function(e){ move(e.touches[0].clientX,e.touches[0].clientY); },{passive:true});
+  document.addEventListener('touchend',function(){drag=false});
+  head.addEventListener('mousedown',function(e){ if(e.target.id!=='minBtn') start(e.clientX,e.clientY); });
+  document.addEventListener('mousemove',function(e){ move(e.clientX,e.clientY); });
+  document.addEventListener('mouseup',function(){drag=false});
+})();
+
+renderInfo();
+if(window.Telegram && Telegram.WebApp){ Telegram.WebApp.ready(); Telegram.WebApp.expand(); }
+</script>
+</body>
+</html>
