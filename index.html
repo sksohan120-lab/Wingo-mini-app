@@ -162,6 +162,13 @@
 
 <script>
 'use strict';
+/* Telegram cache-এ পুরোনো version আটকে থাকলে একবার fresh করে নাও */
+try{
+  if(location.search.indexOf('t=')<0 && !sessionStorage.getItem('freshChecked')){
+    sessionStorage.setItem('freshChecked','1');
+    location.replace(location.pathname+'?t='+Date.now());
+  }
+}catch(e){}
 /* ================= pure logic (test করা যায়) ================= */
 function pad(n,w){return String(n).padStart(w,'0')}
 /* Period: YYYYMMDD + 10001 + seq(UTC মিনিট, 0000-1439) — app-এর PeriodClock-এর মতো */
@@ -340,9 +347,19 @@ function renderInfo(){
   $('record').innerHTML = html;
 }
 
-var processing=false;
+var processing=false, lastWindowKey='';
 $('startBtn').onclick = function(){
   if(processing) return;
+  /* একই 10টা দিয়ে বারবার START দিলে একই signal-ই আসবে — নতুন result বসাতে বলো */
+  var windowKey = mode==='first10' ? first10.join(',') : ('full:'+histData.length+':'+(histData.length?histData[histData.length-1].number:''));
+  if(windowKey && windowKey===lastWindowKey && records.length){
+    $('ready').style.display='block';
+    $('ready').textContent='নতুন result-এর সংখ্যাটা আগে চাপুন (আরো)';
+    $('tools').style.display='block'; $('toolsBtn').textContent='✕ বন্ধ';
+    if(mode==='first10') $('firstBox').style.display='block';
+    return;
+  }
+  lastWindowKey=windowKey;
   var srcHistory = mode==='first10'
     ? first10.map(function(n){return {period:null,number:n}})
     : histData;
