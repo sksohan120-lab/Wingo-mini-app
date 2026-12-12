@@ -55,7 +55,7 @@
   #startBtn{background:linear-gradient(180deg,#a855f7,#7c3aed);color:#fff;box-shadow:0 0 18px rgba(168,85,247,.8),inset 0 1px 0 rgba(255,255,255,.5)}
   #startBtn:active{transform:scale(.97)}
   #hideBtn{background:rgba(0,0,0,.55);color:#fff;border:1px solid #6b7280}
-  #bubble{display:none;position:fixed;right:14px;top:120px;width:58px;height:58px;border-radius:50%;z-index:99;
+  #bubble{display:none;position:fixed;right:14px;top:120px;width:58px;height:58px;border-radius:50%;z-index:99;touch-action:none;
     background:linear-gradient(160deg,#a855f7,#6d28d9);border:2px solid #d8b4fe;color:#fff;font-size:24px;cursor:pointer;
     box-shadow:0 0 20px rgba(168,85,247,.9)}
   /* নিচের tools bar */
@@ -506,7 +506,11 @@ measurePing(); setInterval(measurePing,5000);
 })();
 
 renderInfo();
-if(window.Telegram && Telegram.WebApp){ Telegram.WebApp.ready(); Telegram.WebApp.expand(); }
+if(window.Telegram && Telegram.WebApp){
+  Telegram.WebApp.ready(); Telegram.WebApp.expand();
+  /* panel টানার সময় Telegram যেন mini app টেনে বন্ধ/ছোট না করে */
+  try{ Telegram.WebApp.disableVerticalSwipes(); }catch(e){}
+}
 </script>
 </body>
 </html>
