@@ -218,9 +218,9 @@ function analyse(histData){
     var tot2=cont+brk;
     if(tot2>=4){
       var rate=(cont+2)/(tot2+4);
-      var wgt=Math.min(1.5, Math.abs(rate-0.5)*3);
+      var wgt=Math.min(2.2, Math.abs(rate-0.5)*4); /* ধারা চলা/ভাঙা — history-র প্রমাণ যত শক্ত, এই দুই সম্ভাবনার ওজন তত বেশি */
       if(wgt>0.05) vote(rate>=0.5?last:other, wgt, 'টানা '+streak+' বার '+name(last)+' — আগে এমন ধারা চলেছে '+cont+' বার, ভেঙেছে '+brk+' বার');
-    } else vote(other, streak>=4?0.7:0.45, 'টানা '+streak+' বার '+name(last)+' — ধারা ভাঙা/চলা দুটোই সম্ভব');
+    } else vote(last, 0.35, 'টানা '+streak+' বার '+name(last)+' — প্রমাণ কম, তাই ধারা ভাঙবে ধরে না নিয়ে চলার দিকে হালকা ঝোঁক');
   }
   else if(streak===2) vote(last, 0.45, 'টানা ২ বার '+name(last));
   /* zigzag */
@@ -278,15 +278,21 @@ function fpParse10(text){
   var toks=t.match(/\b[0-9]\b/g)||[];
   return toks.map(Number).slice(-10);
 }
-/* pending first10 record settle: period শেষ হয়ে গেছে এমন সবচেয়ে পুরনোটা */
-function fpSettle(records, prevPeriod, n){
+/* pending first10 record settle: শুধু ঠিক ওই period-এর record-টাই।
+   পুরনো pending দিয়ে নতুন result খরচ করা যাবে না — তাতেই settlement পিছিয়ে যেত। */
+function fpSettle(records, period, n){
   for(var i=0;i<records.length;i++){
     var r=records[i];
-    if(r.mode==='first10' && r.result==null && r.period<=prevPeriod){
+    if(r.mode==='first10' && r.result==null && !r.expired && r.period===period){
       r.result=n; r.win = bsOf(n)===r.pick; return r;
     }
   }
   return null;
+}
+function fpExpirePending(records){
+  records.forEach(function(r){
+    if(r.mode==='first10' && r.result==null) r.expired=true;
+  });
 }
 function modeStats(records, mode){
   var done=records.filter(function(r){return (r.mode||'full')===mode && r.result!=null});
@@ -295,13 +301,20 @@ function modeStats(records, mode){
 }
 /* ================= UI ================= */
 var SITE_URL = 'https://hgnice.bet/#/saasLottery/WinGo?gameCode=WinGo_1Min&lottery=WinGo';
-var histData=[], records=[], first10=[], sessionNums=[], mode='first10', fpUndoStack=[];
+var histData=[], records=[], first10=[], sessionNums=[], mode='first10', fpUndoStack=[], awaitingQueue=[];
 try{
   histData = JSON.parse(localStorage.getItem('tg_history')||'[]');
   records = JSON.parse(localStorage.getItem('tg_records')||'[]');
   first10 = JSON.parse(localStorage.getItem('tg_first10')||'[]');
   sessionNums = JSON.parse(localStorage.getItem('tg_session')||'[]');
   if(sessionNums.length<first10.length) sessionNums=first10.slice();
+  awaitingQueue = JSON.parse(localStorage.getItem('tg_awaiting')||'[]');
+  /* settlement fix-এ upgrade: আগের আটকে থাকা 'চলমান' record নতুন result দিয়ে
+     ভুলভাবে settle করা যাবে না — ওগুলো expired, নতুন signal থেকে সঙ্গে সঙ্গে settle হবে */
+  if(!localStorage.getItem('tg_settle_v2')){
+    fpExpirePending(records); awaitingQueue=[];
+    localStorage.setItem('tg_settle_v2','1');
+  }
   mode = 'first10'; /* খুললেই First Page Test — Full History চাইলে button চাপলেই হবে */
 }catch(e){}
 function save(){
@@ -311,6 +324,7 @@ function save(){
     localStorage.setItem('tg_first10', JSON.stringify(first10.slice(-10)));
     localStorage.setItem('tg_session', JSON.stringify(sessionNums.slice(-500)));
     localStorage.setItem('tg_mode', mode);
+    localStorage.setItem('tg_awaiting', JSON.stringify(awaitingQueue.slice(-5)));
   }catch(e){}
 }
 function $(id){return document.getElementById(id)}
@@ -351,7 +365,7 @@ function renderInfo(){
     'Full History: '+(stF.done?('মিলেছে '+stF.wins+'/'+stF.done+' ('+stF.pct+'%)'):'এখনো settle হয়নি')+'<br>' +
     'First Page (10): '+(stP.done?('মিলেছে '+stP.wins+'/'+stP.done+' ('+stP.pct+'%)'):'এখনো settle হয়নি')+'<br>';
   html += records.slice(-15).reverse().map(function(r){
-    var tail = r.result==null ? '<span class="wait">… চলমান</span>'
+    var tail = r.result==null ? (r.expired ? '<span class="wait">result পাওয়া যায়নি</span>' : '<span class="wait">… চলমান</span>')
       : (r.win ? '<span class="ok">✓ মিলেছে</span>' : '<span class="no">✗ মেলেনি</span>')+' (এসেছে '+r.result+' '+(bsOf(r.result)==='B'?'Big':'Small')+')';
     return '…'+r.period.slice(-4)+' ['+((r.mode||'full')==='first10'?'First Page':'Full')+'] '+(r.pick==='B'?'BIG':'SMALL')+' '+r.prob+'% — '+tail;
   }).join('<br>') || 'এখনো কোনো signal নেওয়া হয়নি।';
@@ -422,6 +436,7 @@ $('startBtn').onclick = function(){
       r.why.map(function(w){return '• '+w}).join('<br>');
     records = records.filter(function(x){return !(x.period===np.period && (x.mode||'full')===mode)});
     records.push({period:np.period, pick:r.pick, prob:r.pick==='B'?r.probB:r.probS, result:null, win:null, at:Date.now(), mode:mode});
+    if(mode==='first10' && awaitingQueue.indexOf(np.period)<0) awaitingQueue.push(np.period);
     renderInfo();
     processing=false;
   }, 1300);
@@ -447,11 +462,11 @@ for(var fi=0;fi<=9;fi++){ (function(n){
     var wasFull = first10.length>=10;
     first10 = fpAdd(first10, n);
     sessionNums.push(n);
-    if(wasFull){
-      /* নতুন result এসেছে: সদ্য শেষ হওয়া period-এর pending First Page signal settle */
-      var cp=currentPeriod(), prevSeq=cp.seq-1, d=new Date();
-      if(prevSeq<0){ prevSeq+=1440; d=new Date(Date.now()-86400000); }
-      fpSettle(records, periodString(d,prevSeq), n);
+    if(wasFull && awaitingQueue.length){
+      /* START-এর পর যোগ করা প্রথম সংখ্যাটাই ওই prediction-এর result —
+         clock-এর কয়েক সেকেন্ড আগে/পরে হলেও ঠিক ওই period-টাই সঙ্গে সঙ্গে settle হবে।
+         History যোগ করার সময় queue খালি থাকে, তাই তখন কোনো signal settle হয় না। */
+      fpSettle(records, awaitingQueue.shift(), n);
     }
     renderInfo();
   };
@@ -462,7 +477,7 @@ $('fpUndo').onclick=function(){
   else { first10=first10.slice(0,-1); sessionNums=sessionNums.slice(0,-1); }
   renderInfo();
 };
-$('fpClear').onclick=function(){ fpUndoStack.push({f:first10.slice(),s:sessionNums.slice()}); first10=[]; sessionNums=[]; renderInfo(); };
+$('fpClear').onclick=function(){ fpUndoStack.push({f:first10.slice(),s:sessionNums.slice()}); first10=[]; sessionNums=[]; awaitingQueue=[]; fpExpirePending(records); renderInfo(); };
 $('fpPaste').onclick=function(){
   var nums10=fpParse10($('fpText').value);
   if(!nums10.length){ alert('সংখ্যা পাওয়া যায়নি — যেমন 8,2,9,4,6,1,3,7,5,0 লিখুন'); return; }
